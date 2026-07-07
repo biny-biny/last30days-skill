@@ -356,6 +356,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Use Perplexity Deep Research (~$0.90/query) for in-depth analysis. Requires PERPLEXITY_API_KEY or OPENROUTER_API_KEY.")
     parser.add_argument("--hiring-signals", action="store_true",
                         help="Analyze public jobs/careers postings as evidence-backed company focus signals.")
+    parser.add_argument("--entertainment", action="store_true",
+                        help="Focus retrieval on Korean movies/dramas/variety shows (영화/드라마/예능): "
+                             "forces community + web sources into every subquery and gates results "
+                             "to genuine entertainment relevance (drops unrelated business/political news).")
     parser.add_argument("--plan", help="JSON query plan (skips internal LLM planner). Can be a JSON string or a file path.")
     parser.add_argument("--save-suffix", help="Suffix for saved output filename (e.g., 'gemini' → kanye-west-raw-gemini.md)")
     parser.add_argument("--subreddits", help="Comma-separated broad/category subreddit names to search (e.g., SaaS,Entrepreneur)")
@@ -1311,6 +1315,7 @@ def main() -> int:
                 trustpilot_domain_is_hint=trustpilot_domain_is_hint,
                 internal_subrun=comp_enabled,
                 hiring_signals_mode=args.hiring_signals,
+                entertainment_mode=args.entertainment,
             )
             r.artifacts["resolved"] = {
                 "entity": topic,
@@ -1446,6 +1451,7 @@ def main() -> int:
                     lookback_days=args.lookback_days,
                     as_of_date=args.as_of_date,
                     hiring_signals_mode=args.hiring_signals,
+                    entertainment_mode=args.entertainment,
                     internal_subrun=True,
                 )
                 report.artifacts["resolved"] = resolved_effective

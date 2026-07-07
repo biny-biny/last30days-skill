@@ -333,6 +333,18 @@ The engine treats public jobs/careers postings as evidence of focus or priority 
 
 ---
 
+### `--entertainment` flag
+
+Use `--entertainment` for a Korean movies/dramas/variety-shows-scoped report (this is what `/last30days-entertainment` always passes):
+
+```bash
+python3 skills/last30days/scripts/last30days.py "선재 업고 튀어" --entertainment
+```
+
+Forces Reddit/X/YouTube (and TikTok/Instagram when credentialed) into every subquery, runs Korean-entertainment-flavored web-search query variants (Watcha Pedia, Naver/OSEN/TenAsia/Newsen entertainment coverage), and gates results to drop items that merely name-match the topic but are unrelated business/political coverage about the same person. No dedicated streaming-platform scraper is involved — the flavor comes from targeted queries against the existing web search backend.
+
+---
+
 ## Health check (`doctor`)
 
 One command answers "what's broken, what's serving, and what do I run to fix it" — per source: a rollup tier (ok / warn / off / error), the specific probe state, the backend the next run will use (for chained sources), and an exact fix on any non-ok tier:

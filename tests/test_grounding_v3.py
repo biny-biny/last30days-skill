@@ -350,5 +350,21 @@ class RedditEnrichItemsTests(unittest.TestCase):
             msg=f"Expected a rate-limit stderr message, got: {captured_stderr!r}",
         )
 
+
+class ExpandEntertainmentQueriesTests(unittest.TestCase):
+    def test_quick_depth_returns_one_query(self):
+        queries = grounding.expand_entertainment_queries("선재 업고 튀어", "quick")
+        self.assertEqual(len(queries), 1)
+
+    def test_default_depth_returns_two_queries(self):
+        queries = grounding.expand_entertainment_queries("선재 업고 튀어", "default")
+        self.assertEqual(len(queries), 2)
+
+    def test_deep_depth_includes_site_restricted_variant(self):
+        queries = grounding.expand_entertainment_queries("선재 업고 튀어", "deep")
+        self.assertEqual(len(queries), 3)
+        self.assertTrue(any("site:" in q for q in queries))
+
+
 if __name__ == "__main__":
     unittest.main()

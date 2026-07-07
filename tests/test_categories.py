@@ -38,6 +38,12 @@ class DetectCategoryHappyPath(unittest.TestCase):
     def test_sora_matches_video_generation(self):
         self.assertEqual(detect_category("Sora 2 prompts"), "ai_video_generation")
 
+    def test_kdrama_matches_korean_drama(self):
+        self.assertEqual(detect_category("best kdrama right now"), "korean_drama")
+
+    def test_korean_variety_keyword_matches_korean_variety(self):
+        self.assertEqual(detect_category("2026년 예능 추천"), "korean_variety")
+
 
 class PeerSubsForHappyPath(unittest.TestCase):
     def test_image_generation_peer_subs_priority_order(self):
@@ -47,6 +53,11 @@ class PeerSubsForHappyPath(unittest.TestCase):
         self.assertIn("dalle2", subs)
         self.assertLess(subs.index("StableDiffusion"), subs.index("midjourney"))
         self.assertLess(subs.index("midjourney"), subs.index("dalle2"))
+
+    def test_korean_drama_peer_subs_include_kdrama(self):
+        subs = peer_subs_for("korean_drama")
+        self.assertIn("kdrama", subs)
+        self.assertIn("koreanvariety", subs)
 
     def test_unknown_category_returns_empty_list(self):
         self.assertEqual(peer_subs_for("unknown_category"), [])

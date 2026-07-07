@@ -1,0 +1,4 @@
+# Hermes scans from this skill directory, not the repository root.
+# This skill has no non-runtime packaging/dev/eval artifacts of its own -
+# scripts/last30days.py is the only file and it is runtime (a thin wrapper
+# that forwards to the sibling last30days skill's engine).

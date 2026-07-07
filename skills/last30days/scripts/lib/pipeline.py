@@ -18,6 +18,7 @@ from . import (
     dates,
     dedupe,
     digg,
+    entertainment,
     entity_extract,
     env,
     github,
@@ -361,6 +362,7 @@ def run(
     trustpilot_domain: str | None = None,
     trustpilot_domain_is_hint: bool = False,
     hiring_signals_mode: bool = False,
+    entertainment_mode: bool = False,
     internal_subrun: bool = False,
 ) -> schema.Report:
     settings = DEPTH_SETTINGS[depth]
@@ -394,6 +396,9 @@ def run(
         config["_hiring_signals_mode"] = True
         if not requested_sources:
             available = ["jobs"]
+    if entertainment_mode:
+        config = dict(config)
+        config["_entertainment_mode"] = True
     if not available:
         raise RuntimeError("No sources are available for this run.")
 
@@ -436,6 +441,7 @@ def run(
             if "grounding" not in sq.sources:
                 sq.sources.append("grounding")
     _ensure_jobs_in_plan(plan, available, explicit=hiring_signals_mode, topic=topic)
+    _ensure_entertainment_sources_in_plan(plan, available, explicit=entertainment_mode)
 
     # Always-on planner trace. Emits one summary line plus one per subquery
     # so retrieval-breadth failures like the 2026-04-19 Hermes Agent Use Cases
@@ -467,6 +473,7 @@ def run(
     # the LAW 7 degraded-run and Step 0.55 pre-research banners do not apply -
     # they would contradict the documented jobs-scoped flow. Suppress them.
     bundle.artifacts["hiring_signals_mode"] = hiring_signals_mode
+    bundle.artifacts["entertainment_mode"] = entertainment_mode
 
     # Project-mode or person-mode GitHub: run once before the main subquery loop
     _github_custom_done = False
@@ -675,6 +682,13 @@ def run(
     if hiring_summary:
         bundle.artifacts["hiring_signals"] = hiring_summary
 
+    entertainment_summary = _apply_entertainment_gate(
+        bundle,
+        explicit=entertainment_mode,
+    )
+    if entertainment_summary:
+        bundle.artifacts["entertainment_gate"] = entertainment_summary
+
     items_by_source = _finalize_items_by_source(
         bundle.items_by_source, topic=topic, config=config, depth=depth, mock=mock,
     )
@@ -831,6 +845,60 @@ def _apply_hiring_signal_gate(
             if key[1] == "jobs":
                 del bundle.items_by_source_and_query[key]
     return summary
+
+
+ENTERTAINMENT_FORCED_SOURCES = ("reddit", "x", "youtube")
+ENTERTAINMENT_OPTIONAL_SOURCES = ("tiktok", "instagram")
+
+
+def _apply_entertainment_gate(
+    bundle: schema.RetrievalBundle,
+    *,
+    explicit: bool,
+) -> dict[str, Any] | None:
+    if not explicit:
+        return None
+    kept: dict[str, int] = {}
+    dropped: dict[str, int] = {}
+    for source, items in list(bundle.items_by_source.items()):
+        filtered = [
+            item for item in items
+            if entertainment.is_entertainment_relevant(item, source=source)
+        ]
+        dropped[source] = len(items) - len(filtered)
+        kept[source] = len(filtered)
+        bundle.items_by_source[source] = filtered
+    kept_ids = {
+        item.item_id for items in bundle.items_by_source.values() for item in items
+    }
+    for key in list(bundle.items_by_source_and_query):
+        bundle.items_by_source_and_query[key] = [
+            item for item in bundle.items_by_source_and_query[key]
+            if item.item_id in kept_ids
+        ]
+    return {"kept_counts": kept, "dropped_counts": dropped}
+
+
+def _ensure_entertainment_sources_in_plan(
+    plan: schema.QueryPlan,
+    available: list[str],
+    *,
+    explicit: bool,
+) -> None:
+    """Force community + fan-reaction sources into every subquery under
+    --entertainment. Unlike _ensure_jobs_in_plan, this never narrows
+    `available` beforehand -- entertainment mode is additive, not a
+    single-source deep-dive. grounding is already force-appended
+    unconditionally by the safety net above, so it needs no handling here."""
+    if not explicit:
+        return
+    forced = [s for s in ENTERTAINMENT_FORCED_SOURCES if s in available]
+    optional = [s for s in ENTERTAINMENT_OPTIONAL_SOURCES if s in available]
+    for source in forced + optional:
+        plan.source_weights.setdefault(source, 1.0)
+        for subquery in plan.subqueries:
+            if source not in subquery.sources:
+                subquery.sources.append(source)
 
 
 def _ensure_jobs_in_plan(
@@ -1312,6 +1380,23 @@ def _retrieve_stream(
     if mock:
         return _mock_stream_results(source, subquery)
     if source == "grounding":
+        if config.get("_entertainment_mode"):
+            queries = grounding.expand_entertainment_queries(
+                raw_topic or topic or subquery.search_query, depth)
+            merged_items: list[dict] = []
+            merged_artifact: dict = {}
+            seen_urls: set[str] = set()
+            for query_variant in queries:
+                items, artifact = grounding.web_search(
+                    query_variant, date_range, config, backend=web_backend)
+                for item in items:
+                    url = item.get("url")
+                    if url and url not in seen_urls:
+                        seen_urls.add(url)
+                        merged_items.append(item)
+                if artifact:
+                    merged_artifact = artifact
+            return merged_items, merged_artifact
         return grounding.web_search(
             subquery.search_query, date_range, config, backend=web_backend)
     if source == "jobs":

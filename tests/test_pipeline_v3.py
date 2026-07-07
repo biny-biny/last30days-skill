@@ -132,6 +132,43 @@ class PipelineV3Tests(unittest.TestCase):
         self.assertNotIn("jobs", report.items_by_source)
         self.assertNotIn("hiring_signals", report.artifacts)
 
+
+class EntertainmentModeTests(unittest.TestCase):
+    def test_entertainment_mode_forces_community_sources_into_every_subquery(self):
+        report = pipeline.run(
+            topic="선재 업고 튀어",
+            config={"LAST30DAYS_REASONING_PROVIDER": "gemini"},
+            depth="quick",
+            mock=True,
+            entertainment_mode=True,
+        )
+        for subquery in report.query_plan.subqueries:
+            self.assertIn("reddit", subquery.sources)
+            self.assertIn("x", subquery.sources)
+            self.assertIn("youtube", subquery.sources)
+
+    def test_entertainment_mode_populates_gate_artifact(self):
+        report = pipeline.run(
+            topic="선재 업고 튀어",
+            config={"LAST30DAYS_REASONING_PROVIDER": "gemini"},
+            depth="quick",
+            mock=True,
+            entertainment_mode=True,
+        )
+        self.assertIn("entertainment_gate", report.artifacts)
+        self.assertIn("kept_counts", report.artifacts["entertainment_gate"])
+        self.assertIn("dropped_counts", report.artifacts["entertainment_gate"])
+
+    def test_entertainment_mode_off_does_not_populate_gate_artifact(self):
+        report = pipeline.run(
+            topic="선재 업고 튀어",
+            config={"LAST30DAYS_REASONING_PROVIDER": "gemini"},
+            depth="quick",
+            requested_sources=["reddit", "x", "grounding"],
+            mock=True,
+        )
+        self.assertNotIn("entertainment_gate", report.artifacts)
+
     def test_question_comparison_topic_does_not_add_jobs(self):
         report = pipeline.run(
             topic="Python vs Ruby benchmark?",

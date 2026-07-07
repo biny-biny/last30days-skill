@@ -244,6 +244,42 @@ CATEGORY_PEERS: dict[str, _CategoryEntry] = {
             "webdev",
         ],
     },
+    "korean_drama": {
+        "patterns": [
+            "kdrama",
+            "k-drama",
+            "케이드라마",
+            "한국 드라마",
+            "한국드라마",
+            "tvn 드라마",
+            "sbs 드라마",
+            "mbc 드라마",
+            "jtbc 드라마",
+            "넷플릭스 드라마",
+        ],
+        "peer_subs": [
+            "kdrama",
+            "koreanvariety",
+            "KoreanEntertainment",
+        ],
+    },
+    "korean_variety": {
+        "patterns": [
+            "예능",
+            "k-variety",
+            "korean variety",
+            "무한도전",
+            "런닝맨",
+            "1박2일",
+            "아는형님",
+            "나혼자산다",
+        ],
+        "peer_subs": [
+            "koreanvariety",
+            "kdrama",
+            "KoreanEntertainment",
+        ],
+    },
 }
 
 

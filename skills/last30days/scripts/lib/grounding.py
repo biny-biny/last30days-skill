@@ -188,6 +188,39 @@ def _parse_serper_date(raw: str) -> str | None:
 
 
 # ---------------------------------------------------------------------------
+# --entertainment query expansion
+# ---------------------------------------------------------------------------
+
+# Korean entertainment media/community properties, searched via the existing
+# web backend (site: restriction) -- never scraped directly. Ratings/coverage
+# of Korean movies/dramas/variety shows lives here, not behind an API this
+# engine has direct access to.
+_ENTERTAINMENT_SITES = (
+    "pedia.watcha.com",
+    "entertain.naver.com",
+    "osen.co.kr",
+    "tenasia.hankyung.com",
+    "newsen.com",
+)
+
+
+def expand_entertainment_queries(topic: str, depth: str) -> list[str]:
+    """Korean-entertainment-flavored web query variants for --entertainment.
+
+    Mirrors tiktok.expand_tiktok_queries()'s shape: a small, depth-capped list
+    of query variants that the caller fans out over and merges by URL.
+    """
+    site_filter = " OR ".join(f"site:{site}" for site in _ENTERTAINMENT_SITES)
+    variants = [
+        f"{topic} 시청률 반응",
+        f"{topic} 리뷰 후기",
+        f"{topic} {site_filter}",
+    ]
+    caps = {"quick": 1, "default": 2, "deep": 3}
+    return variants[: caps.get(depth, 2)]
+
+
+# ---------------------------------------------------------------------------
 # Dispatcher
 # ---------------------------------------------------------------------------
 

@@ -1014,6 +1014,20 @@ Use `--hiring-signals` when the user asks what a company's jobs page, careers pa
 
 The output must distinguish evidence from interpretation. Good: "3 current roles mention SSO, SOC 2, and procurement workflows, which signals increased enterprise-readiness focus." Bad: "They will ship enterprise SSO next quarter." In standard `/last30days Company` runs, include Hiring Signals only when the engine surfaces a strong signal; otherwise omit the topic entirely.
 
+### Entertainment mode (`--entertainment`)
+
+Use `--entertainment` when the user asks about a Korean movie, drama, or variety show (영화/드라마/예능) - cast reactions, ratings/viewership buzz, streaming-platform chatter, episode recaps. This is what `/last30days-entertainment` always passes (see that skill's own `SKILL.md`); it can also be passed directly to `/last30days` for a one-off entertainment-scoped run.
+
+**What the flag forces.** The engine force-adds Reddit, X, and YouTube into every subquery (grounding/web is already force-added regardless of mode), plus TikTok and Instagram when ScrapeCreators credentials are configured - fan reaction and community chatter matter more here than for a generic topic. Grounding/web search additionally runs Korean-entertainment-flavored query variants (Watcha Pedia ratings, Naver/OSEN/TenAsia/Newsen entertainment coverage) alongside the plain topic query, searched via the existing web backend - no scraping, no dedicated streaming-platform integration.
+
+**Content relevance gate.** A post-retrieval filter drops items that name-match the topic but are actually unrelated coverage - an actor's other business ventures, a lawsuit, a stock listing - unless the item ALSO contains entertainment-context language (드라마/영화/예능/시청률/캐스팅/cast/episode/season/review/etc.). Community sources are already topic-scoped by subreddit/query resolution, so ambiguous fan chatter is kept by default; grounding/web results require an explicit entertainment-context hit since a plain name search there is the noisiest lane.
+
+**Output title for a scoped `--entertainment` report.** This is a scoped report, not a general run. Badge on line 1, blank line 2, then `# {Title} - Entertainment Buzz` on line 3, then the synthesis. Lead with the strongest fan-reaction or rating signal.
+
+**Step 0.55 addition.** In addition to the base pre-research resolution, check the `korean_drama` / `korean_variety` category-peer subs (`r/kdrama`, `r/koreanvariety`) per Step 2a's category-peer-expansion rule - these fire when the topic itself contains a genre word (e.g. "best kdrama right now"); for a bare specific title with no genre keyword, rely on the normal WebSearch-driven subreddit resolution instead.
+
+The output must still distinguish evidence from interpretation (LAW 2). Do not surface an item the engine's gate would have dropped just because a web search happened to return it before the engine ran.
+
 ---
 
 ## Step 0.55: Pre-Research Intelligence (resolve communities + handles)
@@ -1058,6 +1072,8 @@ Canonical category peers (single source of truth; `scripts/lib/categories.py` mi
 | `saas_productivity` | Notion app, Obsidian, Linear app, Asana, ClickUp, productivity app | `productivity, SaaS, ObsidianMD, Notion` |
 | `prediction_markets` | Polymarket, Kalshi, prediction market, event contracts, Manifold Markets | `Polymarket, Kalshi, predictionmarkets` |
 | `crypto_defi` | DeFi protocol, yield farming, liquidity pool, stablecoin, layer 2, L2 rollup | `defi, ethfinance, CryptoCurrency, ethereum` |
+| `korean_drama` | kdrama, k-drama, 케이드라마, 한국 드라마, 넷플릭스 드라마 | `kdrama, koreanvariety, KoreanEntertainment` |
+| `korean_variety` | 예능, k-variety, korean variety, 무한도전, 런닝맨, 1박2일, 아는형님, 나혼자산다 | `koreanvariety, kdrama, KoreanEntertainment` |
 
 **Merging rule.** Start with WebSearch-returned subs. Append 2-3 category peers in the priority order shown. Dedupe case-insensitively (don't list `midjourney` twice if WebSearch already returned it). Cap total at 10: if adding all peers would exceed the cap, keep every WebSearch-returned sub (they are the freshest signal) and drop peers from the end of the priority list.
 
