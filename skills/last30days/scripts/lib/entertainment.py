@@ -8,6 +8,8 @@ drops items that merely name-match the topic.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from . import schema
 
 # Deliberately excludes profession-identity words ("actor", "actress", "cast",
@@ -42,15 +44,40 @@ BUSINESS_POLITICAL_EXCLUSION_KEYWORDS = frozenset({
 _STRICT_SOURCES = frozenset({"grounding"})
 
 
-def is_entertainment_relevant(item: schema.SourceItem, *, source: str) -> bool:
-    """True if an item should survive the --entertainment content gate."""
+@dataclass(frozen=True)
+class EntertainmentVerdict:
+    """Keep/drop decision plus which keywords drove it, for gate reporting."""
+
+    keep: bool
+    matched_context: frozenset[str]
+    matched_exclusion: frozenset[str]
+
+
+def _matched_keywords(text: str) -> tuple[frozenset[str], frozenset[str]]:
+    context = frozenset(keyword for keyword in ENTERTAINMENT_CONTEXT_KEYWORDS if keyword in text)
+    exclusion = frozenset(
+        keyword for keyword in BUSINESS_POLITICAL_EXCLUSION_KEYWORDS if keyword in text
+    )
+    return context, exclusion
+
+
+def evaluate(item: schema.SourceItem, *, source: str) -> EntertainmentVerdict:
+    """Full keep/drop verdict, including which keywords matched."""
     text = " ".join(
         filter(None, [item.title, item.snippet, item.body[:500], item.why_relevant])
     ).lower()
-    has_context = any(keyword in text for keyword in ENTERTAINMENT_CONTEXT_KEYWORDS)
-    has_exclusion = any(keyword in text for keyword in BUSINESS_POLITICAL_EXCLUSION_KEYWORDS)
-    if has_exclusion and not has_context:
-        return False
-    if has_context:
-        return True
-    return source not in _STRICT_SOURCES
+    matched_context, matched_exclusion = _matched_keywords(text)
+    if matched_exclusion and not matched_context:
+        keep = False
+    elif matched_context:
+        keep = True
+    else:
+        keep = source not in _STRICT_SOURCES
+    return EntertainmentVerdict(
+        keep=keep, matched_context=matched_context, matched_exclusion=matched_exclusion,
+    )
+
+
+def is_entertainment_relevant(item: schema.SourceItem, *, source: str) -> bool:
+    """True if an item should survive the --entertainment content gate."""
+    return evaluate(item, source=source).keep

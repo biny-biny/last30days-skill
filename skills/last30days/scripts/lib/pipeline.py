@@ -688,6 +688,23 @@ def run(
     )
     if entertainment_summary:
         bundle.artifacts["entertainment_gate"] = entertainment_summary
+        # Always-on trace (stderr only, not gated by --debug) so which keywords
+        # drove keep/drop decisions is visible without reaching for --emit=json,
+        # mirroring the unconditional "[Planner]" trace above.
+        top_context = sorted(
+            entertainment_summary["context_keyword_counts"].items(),
+            key=lambda pair: pair[1], reverse=True,
+        )[:5]
+        top_exclusion = sorted(
+            entertainment_summary["exclusion_keyword_counts"].items(),
+            key=lambda pair: pair[1], reverse=True,
+        )[:5]
+        print(
+            f"[Entertainment] Gate: kept={entertainment_summary['kept_counts']} "
+            f"dropped={entertainment_summary['dropped_counts']} "
+            f"top_context_keywords={top_context} top_exclusion_keywords={top_exclusion}",
+            file=sys.stderr,
+        )
 
     items_by_source = _finalize_items_by_source(
         bundle.items_by_source, topic=topic, config=config, depth=depth, mock=mock,
@@ -860,11 +877,18 @@ def _apply_entertainment_gate(
         return None
     kept: dict[str, int] = {}
     dropped: dict[str, int] = {}
+    context_keyword_counts: dict[str, int] = {}
+    exclusion_keyword_counts: dict[str, int] = {}
     for source, items in list(bundle.items_by_source.items()):
-        filtered = [
-            item for item in items
-            if entertainment.is_entertainment_relevant(item, source=source)
-        ]
+        filtered = []
+        for item in items:
+            verdict = entertainment.evaluate(item, source=source)
+            for keyword in verdict.matched_context:
+                context_keyword_counts[keyword] = context_keyword_counts.get(keyword, 0) + 1
+            for keyword in verdict.matched_exclusion:
+                exclusion_keyword_counts[keyword] = exclusion_keyword_counts.get(keyword, 0) + 1
+            if verdict.keep:
+                filtered.append(item)
         dropped[source] = len(items) - len(filtered)
         kept[source] = len(filtered)
         bundle.items_by_source[source] = filtered
@@ -876,7 +900,12 @@ def _apply_entertainment_gate(
             item for item in bundle.items_by_source_and_query[key]
             if item.item_id in kept_ids
         ]
-    return {"kept_counts": kept, "dropped_counts": dropped}
+    return {
+        "kept_counts": kept,
+        "dropped_counts": dropped,
+        "context_keyword_counts": context_keyword_counts,
+        "exclusion_keyword_counts": exclusion_keyword_counts,
+    }
 
 
 def _ensure_entertainment_sources_in_plan(

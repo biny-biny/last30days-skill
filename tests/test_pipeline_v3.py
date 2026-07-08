@@ -158,6 +158,8 @@ class EntertainmentModeTests(unittest.TestCase):
         self.assertIn("entertainment_gate", report.artifacts)
         self.assertIn("kept_counts", report.artifacts["entertainment_gate"])
         self.assertIn("dropped_counts", report.artifacts["entertainment_gate"])
+        self.assertIn("context_keyword_counts", report.artifacts["entertainment_gate"])
+        self.assertIn("exclusion_keyword_counts", report.artifacts["entertainment_gate"])
 
     def test_entertainment_mode_off_does_not_populate_gate_artifact(self):
         report = pipeline.run(

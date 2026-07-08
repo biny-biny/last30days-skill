@@ -42,5 +42,23 @@ class IsEntertainmentRelevantTests(unittest.TestCase):
         self.assertTrue(entertainment.is_entertainment_relevant(it, source="grounding"))
 
 
+class EvaluateVerdictTests(unittest.TestCase):
+    def test_verdict_reports_matched_context_keywords(self):
+        it = item("선재 업고 튀어 시청률 대박", body="드라마 종영 반응")
+        verdict = entertainment.evaluate(it, source="grounding")
+        self.assertTrue(verdict.keep)
+        self.assertIn("시청률", verdict.matched_context)
+        self.assertIn("드라마", verdict.matched_context)
+        self.assertEqual(frozenset(), verdict.matched_exclusion)
+
+    def test_verdict_reports_matched_exclusion_keywords(self):
+        it = item("Actor announces new real estate investment", body="stock ipo merger")
+        verdict = entertainment.evaluate(it, source="grounding")
+        self.assertFalse(verdict.keep)
+        self.assertIn("investment", verdict.matched_exclusion)
+        self.assertIn("real estate", verdict.matched_exclusion)
+        self.assertEqual(frozenset(), verdict.matched_context)
+
+
 if __name__ == "__main__":
     unittest.main()
